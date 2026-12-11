@@ -1,13 +1,12 @@
 import 'dart:io';
-
 import 'package:farm_expense_mangement_app/services/database/milkdatabase.dart';
+import 'package:farm_expense_mangement_app/services/database/taskdatabase.dart';
 import 'package:get/get.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:excel/excel.dart';
 import 'package:farm_expense_mangement_app/screens/reports/reportsUtils.dart';
 import 'package:farm_expense_mangement_app/services/database/transactiondatabase.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../logging.dart';
@@ -79,8 +78,8 @@ class _ReportsPageState extends State<ReportsPage> {
   void initState() {
     super.initState();
     final DateTime now = DateTime.now();
-    startDate = DateTime(now.year, now.month, 1);
-    endDate = DateTime(now.year, now.month, now.day);
+    startDate = DateTime(now.year, now.month - 1, 1);
+    endDate = DateTime(now.year, now.month, 0);
     deleteOlderReports(30);
   }
 
@@ -99,6 +98,15 @@ class _ReportsPageState extends State<ReportsPage> {
       (a, b) => (b.lastModifiedSync()).compareTo(a.lastModifiedSync()),
     );
 
+    if (currentFilesList.isNotEmpty &&
+        currentFilesList[0].lastModifiedSync().toString().split(' ')[0] ==
+            DateTime.now().toString().split(' ')[0]) {
+      DbServicesForTask().closeTaskByTitle(
+        widget.farmId,
+        'Monthly',
+        'reports_task',
+      );
+    }
     return Container(
       color: Colors.grey.shade300,
       child: Padding(
@@ -276,7 +284,7 @@ class _ReportsPageState extends State<ReportsPage> {
     String targetFileName =
         '${reportName}_${startDate.toString().split(' ')[0]}_to_${endDate.toString().split(' ')[0]}.xlsx';
 
-    bool fileExists = currentFilesList.any(
+    /*bool fileExists = currentFilesList.any(
       (file) => file.path.endsWith(targetFileName),
     );
 
@@ -286,221 +294,222 @@ class _ReportsPageState extends State<ReportsPage> {
       );
 
       ScaffoldMessenger.of(context).showSnackBar(snackBar);
-    } else {
-      var excelFile = Excel.createExcel();
-      Sheet sheetObject;
+    } else {*/
+    var excelFile = Excel.createExcel();
+    Sheet sheetObject;
 
-      if (selectedReport != 'milk production') {
-        DbForSale saleDB = DbForSale();
+    if (selectedReport != 'milk production') {
+      DbForSale saleDB = DbForSale();
 
-        final snapshot = await saleDB.infoFromSaleByDateRange(
+      final snapshot = await saleDB.infoFromSaleByDateRange(
+        startDate!,
+        endDate!,
+        widget.farmId,
+      );
+      List<Sale> incomeTrans = snapshot.map((r) => Sale.fromDB(r)).toList();
+
+      if (selectedReport == 'transactions') {
+        DbForExpense expenseDB = DbForExpense();
+
+        final snapshotExp = await expenseDB.infoFromExpenseByDateRange(
           startDate!,
           endDate!,
           widget.farmId,
         );
-        List<Sale> incomeTrans = snapshot.map((r) => Sale.fromDB(r)).toList();
+        List<Expense> expenseTrans = snapshotExp
+            .map((r) => Expense.fromDB(r))
+            .toList();
 
-        if (selectedReport == 'transactions') {
-          DbForExpense expenseDB = DbForExpense();
-
-          final snapshotExp = await expenseDB.infoFromExpenseByDateRange(
-            startDate!,
-            endDate!,
-            widget.farmId,
-          );
-          List<Expense> expenseTrans = snapshotExp
-              .map((r) => Expense.fromDB(r))
-              .toList();
-
-          excelFile.rename('Sheet1', 'Transactions');
-          sheetObject = excelFile['Transactions'];
-          sheetObject.appendRow([
-            TextCellValue('Transaction Date'),
-            TextCellValue('Transaction Type'),
-            TextCellValue('Category'),
-            TextCellValue('Amount (₹)'),
-          ]);
-
-          List<TransRecord> totTrans = [];
-          double totValue = 0;
-
-          for (Sale trans in incomeTrans) {
-            totTrans.add(
-              TransRecord(
-                transDate: trans.saleDate,
-                transType: 'Income',
-                category: trans.saleType,
-                value: trans.amount,
-              ),
-            );
-            totValue += trans.amount;
-          }
-
-          for (Expense trans in expenseTrans) {
-            totTrans.add(
-              TransRecord(
-                transDate: trans.expenseDate,
-                transType: 'Expense',
-                category: trans.expenseType,
-                value: -trans.amount,
-              ),
-            );
-            totValue -= trans.amount;
-          }
-
-          totTrans.sort((a, b) => (a.transDate).compareTo(b.transDate));
-
-          for (var trans in totTrans) {
-            sheetObject.appendRow([
-              DateCellValue(
-                year: trans.transDate.year,
-                month: trans.transDate.month,
-                day: trans.transDate.day,
-              ),
-              TextCellValue(trans.transType),
-              TextCellValue(trans.category),
-              DoubleCellValue(trans.value),
-            ]);
-          }
-          sheetObject.appendRow([TextCellValue(' ')]);
-          sheetObject.appendRow([
-            TextCellValue(''),
-            TextCellValue(''),
-            TextCellValue('Net Profit/Loss (₹)'),
-            DoubleCellValue(totValue.toPrecision(2)),
-          ]);
-        } else {
-          excelFile.rename('Sheet1', 'Milk Sale');
-          sheetObject = excelFile['Milk Sale'];
-          sheetObject.appendRow([
-            TextCellValue('Milk Sale Date'),
-            TextCellValue('Milk Sale Quantity (ltrs)'),
-            TextCellValue('Milk Sale Income (₹)'),
-          ]);
-
-          List<Sale> milkSaleTrns =
-              incomeTrans.where((trns) => trns.saleType == 'Milk Sale').toList()
-                ..sort((a, b) => (a.saleDate).compareTo(b.saleDate));
-          double totIncome = 0;
-
-          for (var income in milkSaleTrns) {
-            final data = await saleDB.infoFromServerMilkSales(income.saleId);
-            final milkQty = (data
-                .map((r) => r['quantity'].toDouble())
-                .reduce((a, b) => a + b));
-            sheetObject.appendRow([
-              DateCellValue(
-                year: income.saleDate.year,
-                month: income.saleDate.month,
-                day: income.saleDate.day,
-              ),
-              TextCellValue(milkQty.toString()),
-              DoubleCellValue(income.amount),
-            ]);
-            totIncome += income.amount;
-          }
-
-          sheetObject.appendRow([TextCellValue(' ')]);
-          sheetObject.appendRow([
-            TextCellValue(''),
-            TextCellValue('Total Income (₹)'),
-            DoubleCellValue(totIncome.toPrecision(2)),
-          ]);
-        }
-      } else {
-        DateTime dt = startDate!;
-        DbServicesForMilk milkDB = DbServicesForMilk();
-        excelFile.rename('Sheet1', 'Milk Production');
-        sheetObject = excelFile['Milk Production'];
+        excelFile.rename('Sheet1', 'Transactions');
+        sheetObject = excelFile['Transactions'];
         sheetObject.appendRow([
-          TextCellValue('Milking Date'),
-          TextCellValue('Milk Entry ID'),
-          TextCellValue('Morning Milk (ltrs)'),
-          TextCellValue('Evening Milk (ltrs)'),
-          TextCellValue('Milk (Morning+Evening) (ltrs)'),
+          TextCellValue('Transaction Date'),
+          TextCellValue('Transaction Type'),
+          TextCellValue('Category'),
+          TextCellValue('Amount (₹)'),
         ]);
 
-        var futures = <Future<List<Map<String, dynamic>>>>[];
-        while (dt.difference(endDate!).inDays <= 0) {
-          futures.add(milkDB.infoFromServerMilk(widget.farmId, dt));
-          dt = dt.add(Duration(days: 1));
+        List<TransRecord> totTrans = [];
+        double totValue = 0;
+
+        for (Sale trans in incomeTrans) {
+          totTrans.add(
+            TransRecord(
+              transDate: trans.saleDate,
+              transType: 'Income',
+              category: trans.saleType,
+              value: trans.amount,
+            ),
+          );
+          totValue += trans.amount;
         }
 
-        var results = await Future.wait(futures);
-        List<Milk> milkTotList = [];
-        double totMilk = 0;
-        for (var res in results) {
-          milkTotList.addAll(res.map((r) => Milk.fromDB(r)).toList());
+        for (Expense trans in expenseTrans) {
+          totTrans.add(
+            TransRecord(
+              transDate: trans.expenseDate,
+              transType: 'Expense',
+              category: trans.expenseType,
+              value: -trans.amount,
+            ),
+          );
+          totValue -= trans.amount;
         }
 
-        for (Milk m in milkTotList) {
+        totTrans.sort((a, b) => (a.transDate).compareTo(b.transDate));
+
+        for (var trans in totTrans) {
           sheetObject.appendRow([
             DateCellValue(
-              year: m.milkingDate.year,
-              month: m.milkingDate.month,
-              day: m.milkingDate.day,
+              year: trans.transDate.year,
+              month: trans.transDate.month,
+              day: trans.transDate.day,
             ),
-            TextCellValue(m.milkId),
-            DoubleCellValue(m.morningMilk),
-            DoubleCellValue(m.eveningMilk),
-            DoubleCellValue(m.morningMilk + m.eveningMilk),
+            TextCellValue(trans.transType),
+            TextCellValue(trans.category),
+            DoubleCellValue(trans.value),
           ]);
-          totMilk += (m.morningMilk + m.eveningMilk);
+        }
+        sheetObject.appendRow([TextCellValue(' ')]);
+        sheetObject.appendRow([
+          TextCellValue(''),
+          TextCellValue(''),
+          TextCellValue('Net Profit/Loss (₹)'),
+          DoubleCellValue(totValue.toPrecision(2)),
+        ]);
+      } else {
+        excelFile.rename('Sheet1', 'Milk Sale');
+        sheetObject = excelFile['Milk Sale'];
+        sheetObject.appendRow([
+          TextCellValue('Milk Sale Date'),
+          TextCellValue('Milk Sale Quantity (ltrs)'),
+          TextCellValue('Milk Sale Income (₹)'),
+        ]);
+
+        List<Sale> milkSaleTrns =
+            incomeTrans.where((trns) => trns.saleType == 'Milk Sale').toList()
+              ..sort((a, b) => (a.saleDate).compareTo(b.saleDate));
+        double totIncome = 0;
+
+        for (var income in milkSaleTrns) {
+          final data = await saleDB.infoFromServerMilkSales(income.saleId);
+          final milkQty = (data
+              .map((r) => r['quantity'].toDouble())
+              .reduce((a, b) => a + b));
+          sheetObject.appendRow([
+            DateCellValue(
+              year: income.saleDate.year,
+              month: income.saleDate.month,
+              day: income.saleDate.day,
+            ),
+            TextCellValue(milkQty.toString()),
+            DoubleCellValue(income.amount),
+          ]);
+          totIncome += income.amount;
         }
 
         sheetObject.appendRow([TextCellValue(' ')]);
         sheetObject.appendRow([
-          TextCellValue(' '),
-          TextCellValue(' '),
-          TextCellValue(' '),
-          TextCellValue('Total Milk (ltrs)'),
-          DoubleCellValue(totMilk.toPrecision(2)),
+          TextCellValue(''),
+          TextCellValue('Total Income (₹)'),
+          DoubleCellValue(totIncome.toPrecision(2)),
         ]);
       }
+    } else {
+      DateTime dt = startDate!;
+      DbServicesForMilk milkDB = DbServicesForMilk();
+      excelFile.rename('Sheet1', 'Milk Production');
+      sheetObject = excelFile['Milk Production'];
+      sheetObject.appendRow([
+        TextCellValue('Milking Date'),
+        TextCellValue('Milk Entry ID'),
+        TextCellValue('Morning Milk (ltrs)'),
+        TextCellValue('Evening Milk (ltrs)'),
+        TextCellValue('Milk (Morning+Evening) (ltrs)'),
+      ]);
 
-      CellStyle headerStyle = CellStyle(
-        bold: true,
-        fontFamily: getFontFamily(FontFamily.Calibri),
-        fontSize: 12,
-        horizontalAlign: HorizontalAlign.Center,
-        verticalAlign: VerticalAlign.Center,
-        backgroundColorHex: ExcelColor.fromHexString("#0DA6BA"), // Teal
-        fontColorHex: ExcelColor.white, // White text
-      );
-
-      // Loop through cells of the header row and apply the style
-      var firstSheet = excelFile.tables.keys.first;
-      var firstRow = excelFile.tables[firstSheet]!.rows.first;
-
-      for (int i = 0; i < firstRow.length; i++) {
-        firstRow[i]?.cellStyle = headerStyle;
+      var futures = <Future<List<Map<String, dynamic>>>>[];
+      while (dt.difference(endDate!).inDays <= 0) {
+        futures.add(milkDB.infoFromServerMilk(widget.farmId, dt));
+        dt = dt.add(Duration(days: 1));
       }
 
-      // Save Excel to bytes and then to a file
-      final List<int>? bytes = excelFile.save();
-
-      if (bytes != null && bytes.isNotEmpty) {
-        final dir = await getApplicationDocumentsDirectory();
-        String uid = SupabaseService.client.auth.currentUser!.id;
-        final Directory reportsDir = Directory('${dir.path}/MyAppReports_$uid');
-        if (!await reportsDir.exists()) {
-          await reportsDir.create(recursive: true);
-        }
-
-        final filePath = '${reportsDir.path}/$targetFileName';
-        final file = File(filePath);
-        await file.writeAsBytes(bytes);
-        setState(() {
-          currentFilesList = reportsDir.listSync().whereType<File>().toList();
-        });
+      var results = await Future.wait(futures);
+      List<Milk> milkTotList = [];
+      double totMilk = 0;
+      for (var res in results) {
+        milkTotList.addAll(res.map((r) => Milk.fromDB(r)).toList());
       }
+
+      for (Milk m in milkTotList) {
+        sheetObject.appendRow([
+          DateCellValue(
+            year: m.milkingDate.year,
+            month: m.milkingDate.month,
+            day: m.milkingDate.day,
+          ),
+          TextCellValue(m.milkId),
+          DoubleCellValue(m.morningMilk),
+          DoubleCellValue(m.eveningMilk),
+          DoubleCellValue(m.morningMilk + m.eveningMilk),
+        ]);
+        totMilk += (m.morningMilk + m.eveningMilk);
+      }
+
+      sheetObject.appendRow([TextCellValue(' ')]);
+      sheetObject.appendRow([
+        TextCellValue(' '),
+        TextCellValue(' '),
+        TextCellValue(' '),
+        TextCellValue('Total Milk (ltrs)'),
+        DoubleCellValue(totMilk.toPrecision(2)),
+      ]);
     }
+
+    CellStyle headerStyle = CellStyle(
+      bold: true,
+      fontFamily: getFontFamily(FontFamily.Calibri),
+      fontSize: 12,
+      horizontalAlign: HorizontalAlign.Center,
+      verticalAlign: VerticalAlign.Center,
+      backgroundColorHex: ExcelColor.fromHexString("#0DA6BA"),
+      // Teal
+      fontColorHex: ExcelColor.white, // White text
+    );
+
+    // Loop through cells of the header row and apply the style
+    var firstSheet = excelFile.tables.keys.first;
+    var firstRow = excelFile.tables[firstSheet]!.rows.first;
+
+    for (int i = 0; i < firstRow.length; i++) {
+      firstRow[i]?.cellStyle = headerStyle;
+    }
+
+    // Save Excel to bytes and then to a file
+    final List<int>? bytes = excelFile.save();
+
+    if (bytes != null && bytes.isNotEmpty) {
+      final dir = await getApplicationDocumentsDirectory();
+      String uid = SupabaseService.client.auth.currentUser!.id;
+      final Directory reportsDir = Directory('${dir.path}/MyAppReports_$uid/${widget.farmId}');
+      if (!await reportsDir.exists()) {
+        await reportsDir.create(recursive: true);
+      }
+
+      final filePath = '${reportsDir.path}/$targetFileName';
+      final file = File(filePath);
+      await file.writeAsBytes(bytes);
+      setState(() {
+        currentFilesList = reportsDir.listSync().whereType<File>().toList();
+      });
+    }
+    //}
   }
 
   Future<void> deleteOlderReports(int days) async {
     final dir = await getApplicationDocumentsDirectory();
     String uid = SupabaseService.client.auth.currentUser!.id;
-    final reportsDir = Directory('${dir.path}/MyAppReports_$uid');
+    final reportsDir = Directory('${dir.path}/MyAppReports_$uid/${widget.farmId}');
     if (!await reportsDir.exists()) {
       setState(() {
         currentFilesList = [];

@@ -7,11 +7,14 @@ import 'package:provider/provider.dart';
 import '../../main.dart';
 import '../../shared/constants.dart';
 import '../analytics/analyticsPage.dart';
+import '../home/homeUtils.dart';
 import '../notification/alertnotificationpage.dart';
 import '../reports/reportsPage.dart';
 
 class WrapperHomePage extends StatefulWidget {
-  const WrapperHomePage({super.key});
+  final int index;
+  final String? farmId;
+  const WrapperHomePage({this.index = 0, this.farmId, super.key});
 
   @override
   State<WrapperHomePage> createState() => _WrapperHomePageState();
@@ -85,6 +88,8 @@ class _WrapperHomePageState extends State<WrapperHomePage> {
   late PreferredSizeWidget _appBar;
   late Widget _bodyScreen;
   late String farmId;
+  late Map<String, dynamic> currentLocalization = {};
+  late String languageCode = 'en';
 
   @override
   void dispose() {
@@ -97,8 +102,9 @@ class _WrapperHomePageState extends State<WrapperHomePage> {
     super.initState();
     _streamControllerScreen = StreamController<int>.broadcast();
     _streamControllerScreen.add(_screenFromNumber);
-    _appBar = const HomeAppBar();
-    _bodyScreen = const HomePage();
+    farmId =
+        widget.farmId ?? Provider.of<AppData>(context, listen: false).farmId;
+    _updateIndex(widget.index);
   }
 
   void _updateIndex(int index) {
@@ -118,7 +124,7 @@ class _WrapperHomePageState extends State<WrapperHomePage> {
       } else if (_selectedIndex == 4) {
         _appBar = const ReportsAppBar();
         _bodyScreen = ReportsPage(farmId: farmId);
-      } else if (_selectedIndex == 5){
+      } else if (_selectedIndex == 5) {
         _appBar = const AnalyticsAppBar();
         _bodyScreen = AnalyticsPage(farmId: farmId);
       }
@@ -164,6 +170,8 @@ class _WrapperHomePageState extends State<WrapperHomePage> {
   @override
   Widget build(BuildContext context) {
     farmId = Provider.of<AppData>(context).farmId;
+    languageCode = Provider.of<AppData>(context).persistentVariable;
+    currentLocalization = Localization().translations[languageCode] ?? {};
     return Scaffold(
       backgroundColor: Colors.grey.shade300,
       appBar: _appBar,
@@ -181,85 +189,61 @@ class _WrapperHomePageState extends State<WrapperHomePage> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              FloatingActionButton(
+              HomeUtils.buildFloatingActionButton(
                 heroTag: 'profile_tag',
+                label: currentLocalization['Profile'] ?? 'Profile',
+                icon: Icons.person_2_outlined,
                 onPressed: () {
                   profile(context);
                 },
-                backgroundColor: Colors.white,
-                elevation: 0,
-                child: Icon(
-                  Icons.person,
-                  size: 36,
-                  color: _selectedIndex == 1 ? Colors.black : Colors.grey,
-                ),
+                color: _selectedIndex == 1 ? Colors.blue : Colors.grey,
               ),
-              FloatingActionButton(
+              HomeUtils.buildFloatingActionButton(
                 heroTag: 'language_tag',
+                label: currentLocalization['locale'] ?? 'Locale',
+                icon: Icons.language_outlined,
                 onPressed: () {
                   LanguagePopup.showLanguageOptions(context);
                 },
-                backgroundColor: Colors.white,
-                elevation: 0,
-                child: Icon(
-                  Icons.language,
-                  size: 36,
-                  color: _selectedIndex == 2 ? Colors.black : Colors.grey,
-                ),
+                color: _selectedIndex == 2 ? Colors.blue : Colors.grey,
               ),
-              FloatingActionButton(
+              HomeUtils.buildFloatingActionButton(
                 heroTag: 'home_tag',
                 onPressed: () {
                   home(context);
                 },
-                backgroundColor: Colors.white,
-                elevation: 0,
-                child: Icon(
-                  Icons.home,
-                  size: 36,
-                  color: _selectedIndex == 0 ? Colors.black : Colors.grey,
-                ),
+                icon: Icons.home_outlined,
+                color: _selectedIndex == 0 ? Colors.blue : Colors.grey,
+                label: currentLocalization['home'] ?? 'Home',
               ),
-              FloatingActionButton(
+              HomeUtils.buildFloatingActionButton(
                 heroTag: 'notifications_tag',
                 onPressed: () {
                   notifications(context);
                 },
-                backgroundColor: Colors.white,
-                elevation: 0,
-                child: Icon(
-                  Icons.notifications,
-                  size: 36,
-                  color: _selectedIndex == 3 ? Colors.black : Colors.grey,
-                ),
+                icon: Icons.notifications_active_outlined,
+                color: _selectedIndex == 3 ? Colors.blue : Colors.grey,
+                label: currentLocalization['alerts'] ?? 'Alerts',
               ),
-              FloatingActionButton(
+              HomeUtils.buildFloatingActionButton(
                 heroTag: 'analytics_tag',
                 onPressed: () {
                   analytics(context);
                 },
-                backgroundColor: Colors.white,
-                elevation: 0,
-                child: Icon(
-                  Icons.analytics_rounded,
-                  size: 36,
-                  color: _selectedIndex == 5 ? Colors.black : Colors.grey,
-                ),
+                icon: Icons.analytics_outlined,
+                color: _selectedIndex == 5 ? Colors.blue : Colors.grey,
+                label: currentLocalization['insights'] ?? 'Insights',
               ),
-              FloatingActionButton(
+              HomeUtils.buildFloatingActionButton(
                 heroTag: 'reports_tag',
                 onPressed: () {
                   reports(context);
                 },
-                backgroundColor: Colors.white,
-                elevation: 0,
-                child: Icon(
-                  Icons.file_download_rounded,
-                  size: 36,
-                  color: _selectedIndex == 4 ? Colors.black : Colors.grey,
-                ),
+                icon: Icons.table_chart_outlined,
+                color: _selectedIndex == 4 ? Colors.blue : Colors.grey,
+                label: currentLocalization['reports'] ?? 'Reports',
               ),
-            ]
+            ],
           ),
         ),
       ),

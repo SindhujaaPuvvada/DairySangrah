@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import '../../logging.dart';
 import '../../main.dart';
 import '../../models/cattle.dart';
+import '../../services/database/taskdatabase.dart';
 import '../../services/localizationService.dart';
 import '../wrappers/wrapperhome.dart';
 
@@ -237,6 +238,12 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
       'ltr': currentLocalization['Litres'],
       'amount': currentLocalization['amount'],
     };
+
+    DbServicesForTask().closeTaskByTitle(
+      widget.farmId,
+      'Monthly',
+      'analysis_task',
+    );
 
     return Column(
       children: [

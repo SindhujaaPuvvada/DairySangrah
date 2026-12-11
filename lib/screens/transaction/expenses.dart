@@ -4,12 +4,15 @@ import 'package:farm_expense_mangement_app/screens/transaction/transactionpage.d
 import 'package:farm_expense_mangement_app/services/database/feeddatabase.dart';
 import 'package:farm_expense_mangement_app/services/localizationService.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import '../../models/expenses.dart';
+import '../../services/database/taskdatabase.dart';
 import '../../services/database/transactiondatabase.dart';
 import '../../main.dart';
 import '../../shared/constants.dart';
+import '../home/homeUtils.dart';
 
 class AddExpenses extends StatefulWidget {
   final Function onSubmit;
@@ -268,13 +271,25 @@ class _AddExpensesState extends State<AddExpenses> {
                                             MainAxisAlignment.start,
                                         children: <Widget>[
                                           if (_feedTypes.isEmpty) ...[
-                                            Text(
-                                              currentLocalization['out_of_stock'] ??
+                                            TextButton(
+                                              onPressed: () {
+                                                HomeUtils.navigateBasedOnTaskRelation(
+                                                  context,
+                                                  'Inventory',
+                                                  widget.farmId,
                                                   '',
-                                              style: TextStyle(
-                                                fontSize: 18,
-                                                fontWeight: FontWeight.bold,
-                                                color: Colors.redAccent,
+                                                );
+                                              },
+                                              child: Text(
+                                                currentLocalization['out_of_stock'] ??
+                                                    '',
+                                                style: TextStyle(
+                                                  fontSize: 18,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.deepPurple,
+                                                  decoration:
+                                                      TextDecoration.underline,
+                                                ),
                                               ),
                                             ),
                                           ] else ...[
@@ -317,6 +332,18 @@ class _AddExpensesState extends State<AddExpenses> {
                                                   (_selectedFeed.contains(item))
                                                       ? Expanded(
                                                           child: TextFormField(
+                                                            keyboardType:
+                                                                const TextInputType.numberWithOptions(
+                                                                  decimal: true,
+                                                                ),
+                                                            inputFormatters: [
+                                                              // Allows digits and at most one decimal point
+                                                              FilteringTextInputFormatter.allow(
+                                                                RegExp(
+                                                                  r'^\d*\.?\d*',
+                                                                ),
+                                                              ),
+                                                            ],
                                                             controller:
                                                                 _qtyControllers[item
                                                                     .invId
@@ -432,6 +459,15 @@ class _AddExpensesState extends State<AddExpenses> {
           quantityConsumed: qty,
         );
         _infoToServerFeedExpense(fdx);
+      }
+
+      if (_selectedCategory == 'Feed' &&
+          _dateController.text == now.toString().split(' ')[0]) {
+        DbServicesForTask().closeTaskByTitle(
+          widget.farmId,
+          'Daily',
+          'feed_exp_task',
+        );
       }
 
       if (mounted) {

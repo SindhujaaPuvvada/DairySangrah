@@ -18,7 +18,7 @@ class PrivacyPolicyController extends StatefulWidget {
 
 class _PrivacyPolicyControllerState extends State<PrivacyPolicyController> {
   final log = logger(PrivacyPolicyController);
-  bool hasConsent = true;
+  bool hasConsent = false;
   final String consentKey = "accepted_privacy_policy";
   final String policyUrl =
       "https://sites.google.com/view/dairysangrah-privacy-policy/home?authuser=1";

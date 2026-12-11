@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:farm_expense_mangement_app/api/notifications_api.dart';
 import 'package:farm_expense_mangement_app/screens/authenticate/privacypolicy.dart';
 import 'package:farm_expense_mangement_app/services/breedService.dart';
@@ -41,6 +42,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   //await dotenv.load(fileName: '.env.dev');
   await dotenv.load(fileName: '.env.prod');
+  HttpOverrides.global = MyHttpOverrides();
   await SupabaseDB.initialize();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
@@ -56,17 +58,54 @@ void main() async {
 
   futures.add(NotificationsApi().initNotifications());
   futures.add(BreedService().init());
-   await Future.wait(futures);
+  await Future.wait(futures);
 }
 
 class MyApp extends StatelessWidget {
-  MyApp({super.key});
+  const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: navigatorKey,
-      home: const PrivacyPolicyController()
+      builder: (context, child) {
+        // Base mobile design dimensions
+        const double mobileWidth = 412;
+        const double mobileHeight = 915;
+
+        return ColoredBox(
+          color: Colors.black,
+          child: SizedBox.expand(
+            child: FittedBox(
+              fit: BoxFit.contain,
+              alignment: Alignment.center,
+              child: SizedBox(
+                width: mobileWidth,
+                height: mobileHeight,
+                // Override MediaQuery so all screens calculate sizes using 412x915
+                child: MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    size: const Size(mobileWidth, mobileHeight),
+                  ),
+                  child: child!,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      home: const PrivacyPolicyController(),
     );
+  }
+}
+
+class MyHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    return super.createHttpClient(context)
+      ..badCertificateCallback = (X509Certificate cert, String host, int port) {
+        // Force Flutter on trust the below network IP
+        return host == "194.238.22.25";
+      };
   }
 }

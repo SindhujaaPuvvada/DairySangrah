@@ -6,6 +6,8 @@ import '../../main.dart';
 import '../../services/database/notificationdatabase.dart';
 import 'package:farm_expense_mangement_app/services/localizationService.dart';
 
+import '../../services/database/taskdatabase.dart';
+
 class NotificationAppBar extends StatelessWidget
     implements PreferredSizeWidget {
   const NotificationAppBar({super.key});
@@ -141,10 +143,13 @@ class _AlertNotificationsPageState extends State<AlertNotificationsPage> {
       } else {
         middle = rest;
       }
-
       String localizedRemaining = currentLocalization[remaining] ?? remaining;
 
       return '$localizedFirst ${middle.isNotEmpty ? '$middle ' : ''}$localizedRemaining';
+    }
+
+    if (notifications.isNotEmpty) {
+      DbServicesForTask().closeTaskByTitle(widget.farmId, 'Daily', 'ntf_task');
     }
 
     if (_isLoading) {

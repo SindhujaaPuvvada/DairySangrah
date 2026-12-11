@@ -1,6 +1,7 @@
 import 'package:farm_expense_mangement_app/models/cattlegroups.dart';
 import 'package:farm_expense_mangement_app/screens/milk/milkUtils.dart';
 import 'package:farm_expense_mangement_app/services/database/cattlegroupsdatabase.dart';
+import 'package:farm_expense_mangement_app/services/database/taskdatabase.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -95,8 +96,11 @@ class _AvgMilkPageState extends State<AvgMilkPage> {
     languageCode = Provider.of<AppData>(context).persistentVariable;
 
     currentLocalization = Localization().translations[languageCode] ?? {};
-    
-    List<DateTime> allMilkDates = _allMilk.map((m)=> m.milkingDate).toSet().toList();
+
+    List<DateTime> allMilkDates = _allMilk
+        .map((m) => m.milkingDate)
+        .toSet()
+        .toList();
 
     if (widget.fromNotification != null && widget.fromNotification == true) {
       return AddMilkDataPage(
@@ -168,7 +172,10 @@ class _AvgMilkPageState extends State<AvgMilkPage> {
                       : ListView.builder(
                           itemCount: allMilkDates.length,
                           itemBuilder: (context, index) {
-                            return MilkDataRowByDate(milkingDate: allMilkDates[index], farmId: widget.farmId,);
+                            return MilkDataRowByDate(
+                              milkingDate: allMilkDates[index],
+                              farmId: widget.farmId,
+                            );
                           },
                         ),
                 ),
@@ -459,7 +466,9 @@ class _AddMilkDataPageState extends State<AddMilkDataPage> {
                           eveningMilk: milkInEvening!.toPrecision(2),
                           milkingDate: milkingDate!,
                           milkEntryType: selectedEntryType,
-                          milkEntryId: selectedEntryType == "Whole-farm" ? "0" : selectedId!,
+                          milkEntryId: selectedEntryType == "Whole-farm"
+                              ? "0"
+                              : selectedId!,
                           createdAt: now,
                           updatedAt: now,
                         );
@@ -469,7 +478,21 @@ class _AddMilkDataPageState extends State<AddMilkDataPage> {
                             widget.onMilkRecordAdded!();
                           }
                           if (context.mounted) {
-                            Navigator.pop(context);
+                            if (milkingDate.toString().split(' ')[0] ==
+                                now.toString().split(' ')[0]) {
+                              DbServicesForTask().closeTaskByTitle(
+                                widget.farmId,
+                                'Daily',
+                                'milk_task',
+                              );
+                            }
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    AvgMilkPage(farmId: widget.farmId),
+                              ),
+                            );
                           }
                         });
                       } else {
@@ -513,7 +536,11 @@ class MilkDataRowByDate extends StatefulWidget {
   final DateTime milkingDate;
   final String farmId;
 
-  const MilkDataRowByDate({super.key, required this.milkingDate, required this.farmId});
+  const MilkDataRowByDate({
+    super.key,
+    required this.milkingDate,
+    required this.farmId,
+  });
 
   @override
   State<MilkDataRowByDate> createState() => _MilkDataRowByDateState();
@@ -534,7 +561,7 @@ class _MilkDataRowByDateState extends State<MilkDataRowByDate> {
     );
   }
 
-    @override
+  @override
   Widget build(BuildContext context) {
     languageCode = Provider.of<AppData>(context).persistentVariable;
 

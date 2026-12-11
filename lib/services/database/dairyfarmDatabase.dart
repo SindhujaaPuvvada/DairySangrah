@@ -24,7 +24,7 @@ class DbServicesForDairyFarm {
     return DairyFarm.fromDB(data);
   }
 
-  Future<List<DairyFarm>> infoFromServerAllFarms(uid) async {
+  Future<List<DairyFarm>> infoFromServerAllFarms(String uid) async {
     final data = await SupabaseService.client
         .from('DairyFarms')
         .select('*,DairyFarmUsers!inner(userId)')
@@ -91,12 +91,35 @@ class DbServicesForDairyFarm {
     return;
   }
 
-  Future<List<Map<String, dynamic>>> getDashboardValues(String farmId) async {
+  Future<List<Map<String, dynamic>>> getCattleDashboard(String farmId) async {
     return await SupabaseService.client.rpc(
-      'get_dashboard_values',
-      params: {
-        'farm_id': farmId,
-      },
+      'get_cattle_dashboard',
+      params: {'farm_id': farmId},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getInventoryDashboard(
+    String farmId,
+  ) async {
+    return await SupabaseService.client.rpc(
+      'get_inv_dashboard',
+      params: {'farm_id': farmId},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getMilkDashboard(String farmId) async {
+    return await SupabaseService.client.rpc(
+      'get_milk_dashboard',
+      params: {'farm_id': farmId},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getTransactionDashboard(
+    String farmId,
+  ) async {
+    return await SupabaseService.client.rpc(
+      'get_trans_dashboard',
+      params: {'farm_id': farmId},
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:farm_expense_mangement_app/models/user.dart';
 import 'package:farm_expense_mangement_app/screens/authenticate/showfarms.dart';
+import 'package:farm_expense_mangement_app/services/database/taskdatabase.dart';
 import 'package:farm_expense_mangement_app/services/supabaseService.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -76,6 +77,7 @@ class _RegisterFarmState extends State<RegisterFarm> {
     languageCode = Provider.of<AppData>(context).persistentVariable;
 
     currentLocalization = Localization().translations[languageCode] ?? {};
+    bool isRegisterClicked = false;
 
     return MaterialApp(
       home: Scaffold(
@@ -152,73 +154,90 @@ class _RegisterFarmState extends State<RegisterFarm> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color.fromRGBO(13, 166, 186, 1.0),
                   ),
-                  onPressed: () async {
-                    DateTime now = DateTime.now();
-                    if (_formKey.currentState!.validate()) {
-                      try {
-                        if (isNewUser) {
-                          final newUser = User(
-                            userId: uid,
-                            userName: ownerName,
-                            phoneNumber: phoneNo,
-                            chosenLanguage: languageCode,
-                            createdAt: now,
-                            updatedAt: now,
-                          );
+                  onPressed: isRegisterClicked
+                      ? null
+                      : () async {
+                          DateTime now = DateTime.now();
+                          setState(() {
+                            isRegisterClicked = true;
+                          });
+                          if (_formKey.currentState!.validate()) {
+                            try {
+                              if (isNewUser) {
+                                final newUser = User(
+                                  userId: uid,
+                                  userName: ownerName,
+                                  phoneNumber: phoneNo,
+                                  chosenLanguage: languageCode,
+                                  createdAt: now,
+                                  updatedAt: now,
+                                );
 
-                          await DbServicesForUser().infoToServer(newUser);
-                        }
-                        final farm = DairyFarm(
-                          ownerId: uid,
-                          farmName: farmName,
-                          address: address,
-                          createdAt: now,
-                          updatedAt: now,
-                        );
+                                await DbServicesForUser().infoToServer(newUser);
+                              }
+                              final farm = DairyFarm(
+                                ownerId: uid,
+                                farmName: farmName,
+                                address: address,
+                                createdAt: now,
+                                updatedAt: now,
+                              );
 
-                        final String farmId = await DbServicesForDairyFarm()
-                            .infoToServer(uid, farm);
+                              final String farmId =
+                                  await DbServicesForDairyFarm().infoToServer(
+                                    uid,
+                                    farm,
+                                  );
 
-                        if (context.mounted) {
-                          Provider.of<AppData>(context, listen: false).farmId =
-                              farmId;
+                              if (context.mounted) {
+                                Provider.of<AppData>(
+                                  context,
+                                  listen: false,
+                                ).farmId = farmId;
 
-                          final dairyFarmUser = DairyFarmUser(
-                            userId: uid,
-                            farmId: farmId,
-                            userRole: 'Owner',
-                            createdAt: now,
-                            updatedAt: now,
-                          );
-                          await DbServicesForDairyFarmUser().infoToServer(
-                            dairyFarmUser,
-                          );
-                        }
-                        if (context.mounted) {
-                          final bool showOnBoard =
-                              await OnboardUtils.checkFirstLaunch(farmId);
-                          if (context.mounted) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) {
-                                  return showOnBoard
-                                      ? OnBoardingScreens()
-                                      : WrapperHomePage();
-                                },
-                              ),
-                            );
+                                final dairyFarmUser = DairyFarmUser(
+                                  userId: uid,
+                                  farmId: farmId,
+                                  userRole: 'Owner',
+                                  createdAt: now,
+                                  updatedAt: now,
+                                );
+                                await DbServicesForDairyFarmUser().infoToServer(
+                                  dairyFarmUser,
+                                );
+
+                                //Add default Tasks for a new Farm
+                                await DbServicesForTask()
+                                    .defaultTasksForNewFarm(farmId);
+                              }
+                              if (context.mounted) {
+                                final bool showOnBoard =
+                                    await OnboardUtils.checkFirstLaunch(farmId);
+                                if (context.mounted) {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) {
+                                        return showOnBoard
+                                            ? OnBoardingScreens()
+                                            : WrapperHomePage();
+                                      },
+                                    ),
+                                  );
+                                }
+                                setState(() {
+                                  isRegisterClicked = false;
+                                });
+                              }
+                            } catch (error) {
+                              log.e(
+                                'Encountered error',
+                                time: DateTime.now(),
+                                error: error.toString(),
+                              );
+                            }
                           }
-                        }
-                      } catch (error) {
-                        log.e(
-                          'Encountered error',
-                          time: DateTime.now(),
-                          error: error.toString(),
-                        );
-                      }
-                    }
-                  },
+                        },
                   child: Text(
                     currentLocalization['register'] ?? '',
                     style: TextStyle(color: Colors.white),

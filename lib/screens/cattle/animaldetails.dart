@@ -75,22 +75,22 @@ class _AnimalDetailsState extends State<AnimalDetails> {
 
   Future<void> deleteCattle() async {
     await cattleDb.deleteCattle(widget.cattleId);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(currentLocalization['Deleted'] ?? ''),
-            duration: Duration(seconds: 2),
-          ),
-        );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(currentLocalization['Deleted'] ?? ''),
+          duration: Duration(seconds: 2),
+        ),
+      );
 
-        Navigator.pop(context);
-        Navigator.pop(context);
-        Navigator.pop(context);
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => WrapperHomePage()),
-        );
-      }
+      Navigator.pop(context);
+      Navigator.pop(context);
+      Navigator.pop(context);
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => WrapperHomePage()),
+      );
+    }
   }
 
   @override
@@ -866,7 +866,7 @@ class _EditAnimalDetailState extends State<EditAnimalDetail> {
       alert.createCalfNotifications(cattle);
     }
 
-    if(context.mounted) {
+    if (context.mounted) {
       Navigator.pop(context);
       Navigator.pop(context);
       Navigator.pop(context);
@@ -1375,6 +1375,7 @@ class _AddEventPopupState extends State<AddEventPopup> {
                 alerts.createNotifications(widget.cattle, newEvent);
 
                 Navigator.of(context).pop();
+                setState(() {});
 
                 if (selectedOption == 'Calved') {
                   showDialog(
