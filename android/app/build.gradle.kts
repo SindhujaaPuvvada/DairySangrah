@@ -10,7 +10,7 @@ plugins {
 
 android {
     namespace = "com.awadh.farm_expense_mangement_app"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37//flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
